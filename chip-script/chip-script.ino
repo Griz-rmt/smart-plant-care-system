@@ -18,8 +18,8 @@
 // ==========================================
 // 2. KONFIGURASI PIN & KALIBRASI SENSOR
 // ==========================================
-#define SOIL_PIN 34     // Pin ADC1 untuk Capacitive Soil Moisture
-#define RELAY_PIN 25    // Pin Digital untuk Relay Pompa
+#define SOIL_PIN 33     // Pin ADC1 untuk LM393 Capacitive Soil Moisture (A0)
+#define RELAY_PIN 34    // Pin Digital untuk Relay Pompa
 
 // Ubah ke false jika modul relay kamu bertipe Active HIGH
 #define RELAY_ACTIVE_LOW true 
@@ -98,6 +98,8 @@ void setup() {
   moistureThreshold = preferences.getInt("threshold", 35);
   Serial.printf("Threshold dimuat dari memori lokal: %d%%\n", moistureThreshold);
 
+  // Inisialisasi I2C BME280 (SDA=27, SCL=26)
+  Wire.begin(27, 26);
   // Inisialisasi Sensor BME280 (alamat I2C umum: 0x76 atau 0x77)
   if (!bme.begin(0x76)) {
     Serial.println("PERINGATAN: Sensor BME280 tidak terdeteksi di 0x76! Coba cek kabel atau ubah ke 0x77.");
