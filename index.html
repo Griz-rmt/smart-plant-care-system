@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraSense IoT — Monitoring & AI Tanaman Akuarium</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            emerald: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              900: '#064e3b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="./style.css" />
+</head>
+
+<body
+  class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (Pengganti alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Navbar / Header -->
+  <header
+    class="sticky top-0 z-30 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div
+          class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20">
+          <i data-lucide="sprout" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-lg tracking-tight">TerraSense <span
+                class="text-emerald-600 dark:text-emerald-400">IoT</span></h1>
+            <span id="connection-badge"
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60">
+              <span class="relative flex h-2 w-2 rounded-full bg-amber-500 pulse-dot"></span>
+              <span id="connection-text">Mode Simulasi</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Sistem Penyiraman Otomatis ESP32 •
+            Firestore • Gemini AI</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <!-- Tombol Simulasi Siklus ESP32 (Hanya muncul saat Mode Simulasi aktif) -->
+        <button id="btn-simulate-esp" onclick="window.simulateEspCycle()"
+          class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>Simulasi Siklus ESP32</span>
+        </button>
+
+        <!-- Toggle Dark/Light Mode -->
+        <button id="theme-toggle" aria-label="Ganti Tema"
+          class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- Banner Info Mode Simulasi -->
+    <div id="demo-banner"
+      class="mb-6 p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+      <div class="flex items-start sm:items-center gap-2.5 text-emerald-900 dark:text-emerald-200">
+        <i data-lucide="info" class="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 sm:mt-0"></i>
+        <span>
+          <strong>Pratinjau Interaktif:</strong> Masukkan <code
+            class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 font-mono text-xs">firebaseConfig</code>
+          milikmu di bagian script untuk beralih otomatis ke data Firestore asli.
+        </span>
+      </div>
+      <span class="text-xs font-mono text-emerald-700 dark:text-emerald-400 shrink-0" id="last-updated-label">Update:
+        --:--:--</span>
+    </div>
+
+    <!-- Layout Grid Utama: Kiri (Sensor & Kontrol) | Kanan (AI Chat Assistant) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- KOLOM KIRI (7 Kolom di layar besar): Sensor Real-time & Konfigurasi 2 Arah -->
+      <div class="lg:col-span-7 flex flex-col gap-6">
+
+        <!-- Kartu Sensor Utama (Grid 2x2) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+          <!-- 1. Kelembapan Tanah -->
+          <div
+            class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Kelembapan Tanah</span>
+              <div
+                class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <i data-lucide="droplets" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="val-soil" class="font-mono text-3xl font-bold tracking-tight">--</span>
+              <span class="text-sm font-medium text-slate-400">%</span>
+              <span id="badge-soil-state"
+                class="ml-auto text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Memuat...</span>
+            </div>
+            <!-- Progress bar kelembapan tanah dengan penanda threshold -->
+            <div class="mt-4 relative pt-1">
+              <div class="overflow-hidden h-2 text-xs flex rounded-full bg-slate-100 dark:bg-slate-800">
+                <div id="bar-soil" style="width: 0%"
+                  class="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-emerald-500 transition-all duration-500">
+                </div>
+              </div>
+              <div class="flex justify-between text-[11px] text-slate-400 mt-1.5 font-mono">
+                <span>0% (Kering)</span>
+                <span id="marker-threshold-text" class="text-emerald-600 dark:text-emerald-400 font-semibold">Batas:
+                  --%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Status Pompa & Tekanan Udara -->
+          <div
+            class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Status Pompa Air</span>
+                <div id="pump-icon-box"
+                  class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center transition-colors">
+                  <i data-lucide="power" class="w-4 h-4"></i>
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <span id="val-pump" class="font-mono text-3xl font-bold tracking-tight">OFF</span>
+                <span id="pump-desc" class="text-xs text-slate-500 dark:text-slate-400">Siaga otomatis</span>
+              </div>
+            </div>
+            <div
+              class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span class="flex items-center gap-1.5">
+                <i data-lucide="gauge" class="w-3.5 h-3.5 text-slate-400"></i>
+                Tekanan Udara
+              </span>
+              <span class="font-mono font-semibold text-slate-700 dark:text-slate-200"><span id="val-pressure">--</span>
+                hPa</span>
+            </div>
+          </div>
+
+          <!-- 3. Suhu Udara (BME280) -->
+          <div
+            class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Suhu Lingkungan</span>
+              <div
+                class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <i data-lucide="thermometer" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="val-temp" class="font-mono text-3xl font-bold tracking-tight">--</span>
+              <span class="text-sm font-medium text-slate-400">°C</span>
+            </div>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <i data-lucide="cpu" class="w-3.5 h-3.5"></i> Sensor BME280 (I2C)
+            </p>
+          </div>
+
+          <!-- 4. Kelembapan Udara (BME280) -->
+          <div
+            class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Kelembapan Udara</span>
+              <div
+                class="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                <i data-lucide="cloud-rain" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="val-humidity" class="font-mono text-3xl font-bold tracking-tight">--</span>
+              <span class="text-sm font-medium text-slate-400">%</span>
+            </div>
+            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+              <i data-lucide="wind" class="w-3.5 h-3.5"></i> Mikroklimat Akuarium
+            </p>
+          </div>
+        </div>
+
+        <!-- Panel Kontrol & Sinkronisasi 2 Arah (Firestore config <-> ESP32 status) -->
+        <div
+          class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div>
+              <h2 class="font-bold text-base flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                Pengaturan & Sinkronisasi ESP32
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Ubah batas penyiraman otomatis dan konteks
+                jenis tanaman untuk AI.</p>
+            </div>
+
+            <!-- Indikator Status Sinkronisasi (Cocokkan config.moisture_threshold vs status.applied_threshold) -->
+            <div id="sync-status-badge"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 self-start sm:self-center">
+              <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
+              <span>Memeriksa sinkronisasi...</span>
+            </div>
+          </div>
+
+          <form id="config-form" class="mt-5 space-y-5">
+            <!-- Input Jenis Tanaman -->
+            <div>
+              <label for="input-plant-type"
+                class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                Jenis Tanaman di Akuarium
+              </label>
+              <div class="relative">
+                <input type="text" id="input-plant-type" placeholder="Contoh: Fittonia, Lumut Terarium, Pakis Mini..."
+                  class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition"
+                  required />
+              </div>
+            </div>
+
+            <!-- Slider & Input Batas Kelembapan Tanah (Threshold) -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label for="input-threshold-range"
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Batas Minimal Kelembapan Tanah (Pemicu Pompa)
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" id="input-threshold-num" min="5" max="95" value="35"
+                    class="w-16 px-2 py-1 text-right font-mono text-sm font-bold rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-emerald-500" />
+                  <span class="text-sm font-mono font-bold text-slate-400">%</span>
+                </div>
+              </div>
+
+              <input type="range" id="input-threshold-range" min="5" max="95" value="35"
+                class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-600" />
+              <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                <span>Kering (15% - Kaktus/Sukulen)</span>
+                <span>Sedang (40% - Tanaman Daun)</span>
+                <span>Basah (70% - Lumut)</span>
+              </div>
+            </div>
+
+            <!-- Detail Perbandingan State & Tombol Simpan -->
+            <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div
+                class="text-xs text-slate-500 dark:text-slate-400 space-y-0.5 font-mono bg-slate-50 dark:bg-slate-950/70 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-slate-800/80">
+                <div>Target Web (config): <strong id="debug-config-thresh"
+                    class="text-slate-800 dark:text-slate-200">--%</strong></div>
+                <div>Aktif di ESP32 (status): <strong id="debug-applied-thresh"
+                    class="text-emerald-600 dark:text-emerald-400">--%</strong></div>
+              </div>
+
+              <button type="submit" id="btn-save-config"
+                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-sm shadow-emerald-600/20 transition cursor-pointer">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>Kirim ke Firestore</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- KOLOM KANAN (5 Kolom di layar besar): Asisten AI Tanaman (Gemini) -->
+      <div
+        class="lg:col-span-5 flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden h-[610px]">
+
+        <!-- Header Chat -->
+        <div
+          class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
+          <div class="flex items-center gap-2.5">
+            <div
+              class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-sm">Asisten Agronomi AI</h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Ditenagai Gemini Flash • Konteks Sensor Live</p>
+            </div>
+          </div>
+          <button onclick="window.clearChat()" title="Bersihkan Riwayat Chat"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Area Pesan Chat -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
+          <!-- Pesan Pembuka dari AI -->
+          <div class="flex items-start gap-2.5">
+            <div
+              class="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="bot" class="w-4 h-4"></i>
+            </div>
+            <div
+              class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[85%] leading-relaxed">
+              Halo! Saya terhubung langsung dengan pembacaan sensor akuarium tanamanmu. Silakan tanyakan kondisi
+              kelembapan, suhu, atau saran perawatan tanamannya!
+            </div>
+          </div>
+        </div>
+
+        <!-- Rekomendasi Pertanyaan Cepat (Prompt Chips) -->
+        <div
+          class="px-4 py-2 border-t border-slate-100 dark:border-slate-800/80 flex gap-1.5 overflow-x-auto bg-slate-50/40 dark:bg-slate-950/30">
+          <button type="button"
+            onclick="window.useQuickPrompt('Bagaimana kondisi tanamanku saat ini berdasarkan sensor?')"
+            class="shrink-0 text-xs px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-slate-600 dark:text-slate-300 transition">
+            🌱 Kondisi tanaman saat ini?
+          </button>
+          <button type="button"
+            onclick="window.useQuickPrompt('Apakah pengaturan batas kelembapan tanahku sudah ideal?')"
+            class="shrink-0 text-xs px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-slate-600 dark:text-slate-300 transition">
+            💧 Batas siram sudah pas?
+          </button>
+          <button type="button" onclick="window.useQuickPrompt('Kenapa pompa air belum menyala?')"
+            class="shrink-0 text-xs px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-slate-600 dark:text-slate-300 transition">
+            ⚙️ Cek status pompa
+          </button>
+        </div>
+
+        <!-- Form Input Chat -->
+        <form id="chat-form"
+          class="p-3 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2">
+          <input type="text" id="chat-input" placeholder="Tanya kondisi tanamanmu..." autocomplete="off"
+            class="flex-1 px-3.5 py-2.5 rounded-xl text-sm bg-slate-100 dark:bg-slate-950 border border-transparent focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none transition"
+            required />
+          <button type="submit" id="btn-send-chat"
+            class="p-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition disabled:opacity-50 cursor-pointer">
+            <i data-lucide="arrow-up" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Firebase Modular SDK v10 & Application Logic -->
+  <script type="module" src="./script.js"></script>
+</body>
+
+</html>

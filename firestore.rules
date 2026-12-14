@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Dokumen yang dipakai aplikasi: aquarium_plant/status & aquarium_plant/config
+    match /aquarium_plant/{docId} {
+      // Dashboard web & ESP32 perlu membaca status & konfigurasi
+      allow read: if true;
+
+      // TODO: Perketat aturan untuk produksi, misalnya:
+      // - hanya ESP32 (via auth/API key) yang boleh menulis status
+      // - hanya dashboard (dengan autentikasi) yang boleh menulis config
+      allow write: if true;
+    }
+  }
+}

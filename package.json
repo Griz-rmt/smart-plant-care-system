@@ -1,0 +1,16 @@
+{
+  "name": "terrasense-iot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TerraSense IoT — Monitoring & AI Tanaman Akuarium (ESP32 + Firestore + Gemini)",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "vercel": "^69.1.0"
+  }
+}

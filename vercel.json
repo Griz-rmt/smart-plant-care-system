@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/ask-gemini.js": {
+      "maxDuration": 10
+    }
+  }
+}

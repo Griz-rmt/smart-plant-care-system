@@ -1,0 +1,45 @@
+  /* Custom Scrollbar untuk Chat & Kontainer */
+  ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+      background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.6);
+  }
+
+  /* Animasi denyut halus untuk status aktif */
+  @keyframes pulse-ring {
+      0% {
+          transform: scale(0.85);
+          opacity: 0.8;
+      }
+
+      70% {
+          transform: scale(1.6);
+          opacity: 0;
+      }
+
+      100% {
+          transform: scale(1.6);
+          opacity: 0;
+      }
+  }
+
+  .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: inherit;
+      animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+  }
