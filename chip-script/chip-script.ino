@@ -36,12 +36,45 @@ Preferences preferences;
 
 int moistureThreshold = 35; // Default awal
 bool pumpIsOn = false;
+bool prevPumpState = false; // Untuk deteksi perubahan status pompa (log ke Firestore)
 
 unsigned long lastCycleMillis = 0;
 const unsigned long CYCLE_INTERVAL = 10000; // Siklus sinkronisasi tiap 10 detik
 
 // URL Base Firestore REST API untuk koleksi aquarium_plant
 String baseFirestoreUrl = "https://firestore.googleapis.com/v1/projects/" + String(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/aquarium_plant";
+
+// ==========================================
+// FUNGSI: KIRIM LOG KE FIRESTORE (sub-koleksi logs)
+// ==========================================
+void kirimLogFirestore(String level, String pesan) {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  HTTPClient http;
+  // POST ke sub-koleksi 'logs' di bawah dokumen status (ID dokumen otomatis)
+  String url = baseFirestoreUrl + "/status/logs";
+
+  http.begin(url);
+  http.addHeader("Content-Type", "application/json");
+
+  JsonDocument doc;
+  JsonObject fields = doc["fields"].to<JsonObject>();
+  fields["level"]["stringValue"] = level;       // "INFO", "ACTION", atau "WARN"
+  fields["message"]["stringValue"] = pesan;
+  fields["uptime_sec"]["integerValue"] = String(millis() / 1000);
+
+  String requestBody;
+  serializeJson(doc, requestBody);
+
+  int httpCode = http.POST(requestBody);
+  if (httpCode == 200 || httpCode == 201) {
+    Serial.println("[OK] Log terkirim ke Firestore: " + pesan);
+  } else {
+    Serial.printf("[ERR] Gagal kirim log. HTTP Code: %d | Respon: %s\n", httpCode, http.getString().c_str());
+  }
+
+  http.end();
+}
 
 // Fungsi kontrol fisik Relay
 void setRelay(bool state) {
@@ -191,6 +224,15 @@ void loop() {
       setRelay(true);
     } else {
       setRelay(false);
+    }
+
+    // Deteksi perubahan status pompa dan kirim log ACTION ke Firestore
+    if (pumpIsOn != prevPumpState) {
+      prevPumpState = pumpIsOn;
+      String msg = pumpIsOn
+        ? "Tanah kering (" + String(soilPercent) + "%), Pompa dinyalakan."
+        : "Kelembapan tercukupi (" + String(soilPercent) + "%), Pompa dimatikan.";
+      kirimLogFirestore("ACTION", msg);
     }
 
     Serial.printf("Raw Soil: %d | Tanah: %d%% (Batas: %d%%) | Suhu: %.1f°C | Lembap: %.1f%% | Tekanan: %.1f hPa | Pompa: %s\n",

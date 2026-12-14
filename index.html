@@ -296,6 +296,22 @@
             </div>
           </form>
         </div>
+
+        <!-- Panel Riwayat Log ESP32 (dari sub-koleksi Firestore 'logs') -->
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <h2 class="font-bold text-base flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+              Riwayat Log Aktivitas ESP32
+            </h2>
+            <span class="text-xs text-slate-500 dark:text-slate-400 font-mono">Firestore Live</span>
+          </div>
+          <div id="log-container" class="max-h-64 overflow-y-auto space-y-2 pr-2">
+            <div class="text-xs text-slate-500 dark:text-slate-400 text-center py-4">
+              Belum ada log aktivitas ESP32.
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- KOLOM KANAN (5 Kolom di layar besar): Asisten AI Tanaman (Gemini) -->

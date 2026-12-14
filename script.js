@@ -2,6 +2,9 @@
     import { 
       getFirestore, 
       doc, 
+      collection, 
+      query, 
+      orderBy, 
       onSnapshot, 
       setDoc, 
       serverTimestamp 
@@ -42,6 +45,7 @@
         plant_type: "Fittonia / Tanaman Terarium",
         moisture_threshold: 35
       },
+      logs: [], // Riwayat log ESP32 dari sub-koleksi Firestore 'logs'
       isFormDirty: false // Mencegah timpaan saat user sedang mengetik input
     };
 
@@ -199,6 +203,42 @@
       lucide.createIcons();
     }
 
+    // ==========================================
+    // FUNGSI: RENDER RIWAYAT LOG ESP32
+    // ==========================================
+    function renderLogs() {
+      const container = document.getElementById('log-container');
+      if (!container) return;
+
+      const logs = [...appState.logs].reverse(); // Terbaru di atas
+      if (logs.length === 0) {
+        container.innerHTML = `
+          <div class="text-xs text-slate-500 dark:text-slate-400 text-center py-4">
+            Belum ada log aktivitas ESP32.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = logs.map(log => {
+        const level = String(log.level || 'INFO').toUpperCase();
+        const msg = log.message || '-';
+        const uptime = log.uptime_sec !== undefined ? ` (t+${log.uptime_sec} detik)` : '';
+        const levelClass = level === 'ACTION' ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60'
+          : level === 'WARN' ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60'
+          : 'bg-slate-50 dark:bg-slate-950/30 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-slate-800/60';
+
+        return `
+          <div class="flex items-start gap-2 px-3 py-2 rounded-lg border ${levelClass} text-xs">
+            <span class="font-mono font-bold text-[10px] uppercase shrink-0">${level}</span>
+            <div class="flex-1 leading-relaxed">${escapeHtml(msg)}</div>
+            <span class="ml-auto text-[10px] text-slate-400 shrink-0 whitespace-nowrap">${uptime}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+
     // =========================================================================
     // 5. KONEKSI FIREBASE FIRESTORE REAL-TIME (Atau Mode Simulasi)
     // =========================================================================
@@ -232,6 +272,20 @@
           }
         }, (error) => {
           console.error("Firestore config error:", error);
+        });
+
+        // Listener Real-time Sub-koleksi: aquarium_plant/status/logs
+        const logsRef = collection(doc(db, "aquarium_plant", "status"), "logs");
+        const logsQuery = query(logsRef, orderBy("uptime_sec", "desc"));
+        onSnapshot(logsQuery, (snapshot) => {
+          const logs = [];
+          snapshot.forEach((docSnap) => {
+            logs.push(docSnap.data());
+          });
+          appState.logs = logs;
+          renderLogs();
+        }, (error) => {
+          console.error("Firestore logs error:", error);
         });
 
       } catch (err) {

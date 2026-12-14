@@ -1,0 +1,32 @@
+
+void kirimLogFirestore(String level, String pesan) {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  HTTPClient http;
+  // POST ke sub-koleksi 'logs' otomatis membuat ID dokumen acak di Firestore
+  String url = baseFirestoreUrl + "/status/logs";
+
+  http.begin(url);
+  http.addHeader("Content-Type", "application/json");
+
+  JsonDocument doc;
+  JsonObject fields = doc["fields"].to<JsonObject>();
+  fields["level"]["stringValue"] = level;       // "INFO", "ACTION", atau "WARN"
+  fields["message"]["stringValue"] = pesan;
+  fields["uptime_sec"]["integerValue"] = String(millis() / 1000);
+
+  String requestBody;
+  serializeJson(doc, requestBody);
+
+  http.POST(requestBody);
+  http.end();
+}
+
+// tambahan code untuk diaplikasikan
+if (pumpIsOn != prevPumpState) {
+  prevPumpState = pumpIsOn;
+  String msg = pumpIsOn 
+    ? "Tanah kering (" + String(soilPercent) + "%), Pompa dinyalakan." 
+    : "Kelembapan tercukupi (" + String(soilPercent) + "%), Pompa dimatikan.";
+  kirimLogFirestore("ACTION", msg);
+}
