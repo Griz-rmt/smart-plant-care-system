@@ -224,6 +224,18 @@
         const level = String(log.level || 'INFO').toUpperCase();
         const msg = log.message || '-';
         const uptime = log.uptime_sec !== undefined ? ` (t+${log.uptime_sec} detik)` : '';
+
+        // Tampilkan waktu aktual WIB jika ada field timestamp, jika tidak fallback ke t+uptime_sec
+        let waktuTampil = uptime;
+        if (log.timestamp !== undefined && log.timestamp !== null && String(log.timestamp).trim() !== '') {
+          const tsSec = Number(log.timestamp);
+          if (!isNaN(tsSec) && tsSec > 0) {
+            const dateObj = new Date(tsSec * 1000); // timestamp dalam detik -> ms
+            if (!isNaN(dateObj.getTime())) {
+              waktuTampil = dateObj.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+            }
+          }
+        }
         const levelClass = level === 'ACTION' ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60'
           : level === 'WARN' ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60'
           : 'bg-slate-50 dark:bg-slate-950/30 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-slate-800/60';
@@ -232,7 +244,7 @@
           <div class="flex items-start gap-2 px-3 py-2 rounded-lg border ${levelClass} text-xs">
             <span class="font-mono font-bold text-[10px] uppercase shrink-0">${level}</span>
             <div class="flex-1 leading-relaxed">${escapeHtml(msg)}</div>
-            <span class="ml-auto text-[10px] text-slate-400 shrink-0 whitespace-nowrap">${uptime}</span>
+            <span class="ml-auto text-[10px] text-slate-400 shrink-0 whitespace-nowrap">${waktuTampil}</span>
           </div>
         `;
       }).join('');

@@ -1,6 +1,7 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <Wire.h>
+#include <time.h>
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BME280.h>
 #include <ArduinoJson.h>
@@ -14,6 +15,19 @@
 
 // Ambil Project ID dari Project Settings di Firebase Console
 #define FIREBASE_PROJECT_ID "iot-lab-penyiramotomatis"
+
+// Konfigurasi NTP untuk waktu aktual (WIB = UTC+7)
+#define NTP_SERVER "pool.ntp.org"
+#define NTP_OFFSET_SECONDS 25200  // UTC+7 (WIB)
+#define NTP_UPDATE_INTERVAL_MS 60000  // Sinkron ulang setiap 60 detik
+unsigned long lastNtpSyncMillis = 0;
+
+// Mendapatkan timestamp unix (detik sejak 1 Jan 1970) dalam WIB
+unsigned long getWibTimestamp() {
+  time_t now = time(nullptr);
+  if (now < 1000000) return 0;  // Belum sinkron
+  return (unsigned long)now;
+}
 
 // ==========================================
 // 2. KONFIGURASI PIN & KALIBRASI SENSOR
@@ -50,6 +64,14 @@ String baseFirestoreUrl = "https://firestore.googleapis.com/v1/projects/" + Stri
 void kirimLogFirestore(String level, String pesan) {
   if (WiFi.status() != WL_CONNECTED) return;
 
+  // Sinkronkan NTP secara berkala agar waktu tetap akurat
+  if (millis() - lastNtpSyncMillis >= NTP_UPDATE_INTERVAL_MS) {
+    configTime(NTP_OFFSET_SECONDS, 0, NTP_SERVER);
+    lastNtpSyncMillis = millis();
+  }
+
+  unsigned long wibTs = getWibTimestamp();
+
   HTTPClient http;
   // POST ke sub-koleksi 'logs' di bawah dokumen status (ID dokumen otomatis)
   String url = baseFirestoreUrl + "/status/logs";
@@ -62,6 +84,9 @@ void kirimLogFirestore(String level, String pesan) {
   fields["level"]["stringValue"] = level;       // "INFO", "ACTION", atau "WARN"
   fields["message"]["stringValue"] = pesan;
   fields["uptime_sec"]["integerValue"] = String(millis() / 1000);
+  if (wibTs > 0) {
+    fields["timestamp"]["integerValue"] = String(wibTs);
+  }
 
   String requestBody;
   serializeJson(doc, requestBody);
@@ -113,6 +138,10 @@ void setup() {
     Serial.print(".");
   }
   Serial.println("\nWi-Fi Terhubung! IP Address: " + WiFi.localIP().toString());
+
+  // Sinkronisasi waktu via NTP (WIB = UTC+7)
+  configTime(NTP_OFFSET_SECONDS, 0, NTP_SERVER);
+  Serial.println("[NTP] Menunggu sinkronisasi waktu...");
 }
 
 // ==========================================
