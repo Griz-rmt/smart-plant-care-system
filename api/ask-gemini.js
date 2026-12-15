@@ -54,6 +54,8 @@ function buildPrompt(question, ctx) {
     '- Gunakan format markdown ringan: **tebal** untuk angka penting, bullet "-" untuk daftar.',
     '- Jika nilai sensor tidak tersedia (tanda "?"), sebutkan bahwa data belum terbaca.',
     '- Berikan saran perawatan konkret bila relevan.',
+    '- Tidak perlu selalu menampilkan data saat ini, hanya tampilkan jika ditanya langsung.',
+    '- Jawab dengan singkat saja jika memang pertanyaan dari pengguna adalah pertanyaan yang ringan.',
     '',
     `PERTANYAAN PENGGUNA: ${question}`,
   ].join('\n');
