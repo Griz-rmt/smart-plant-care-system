@@ -232,7 +232,13 @@
           if (!isNaN(tsSec) && tsSec > 0) {
             const dateObj = new Date(tsSec * 1000); // timestamp dalam detik -> ms
             if (!isNaN(dateObj.getTime())) {
-              waktuTampil = dateObj.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+              const day = String(dateObj.getDate()).padStart(2, '0');
+const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+const year = dateObj.getFullYear();
+const hour = String(dateObj.getHours()).padStart(2, '0');
+const minute = String(dateObj.getMinutes()).padStart(2, '0');
+const second = String(dateObj.getSeconds()).padStart(2, '0');
+waktuTampil = `[${day}/${month}/${year} - ${hour}:${minute}:${second}]`;
             }
           }
         }
