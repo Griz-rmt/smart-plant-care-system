@@ -33,10 +33,10 @@ unsigned long getWibTimestamp() {
 // 2. KONFIGURASI PIN & KALIBRASI SENSOR
 // ==========================================
 #define SOIL_PIN 33     // Pin ADC1 untuk LM393 Capacitive Soil Moisture (A0)
-#define RELAY_PIN 34    // Pin Digital untuk Relay Pompa
+#define RELAY_PIN 25    // Pin Digital untuk Relay Pompa
 
 // Ubah ke false jika modul relay kamu bertipe Active HIGH
-#define RELAY_ACTIVE_LOW true 
+#define RELAY_ACTIVE_LOW false 
 
 // Kalibrasi Sensor Tanah (sesuaikan dengan pembacaan Serial Monitor)
 const int DRY_VALUE = 3200; // Nilai analog saat sensor kering di udara
