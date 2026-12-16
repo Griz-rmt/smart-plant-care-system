@@ -204,6 +204,101 @@
     }
 
     // ==========================================
+    // HELPER: FORMAT WAKTU LOG (Tanggal & Jam)
+    // ==========================================
+    // "Jangkar waktu perangkat" menghubungkan uptime_sec ESP32 (millis()/1000) ke waktu dinding (ms),
+    // sehingga log lama yang hanya punya uptime_sec tetap bisa ditampilkan sebagai tanggal & jam.
+    const LOG_ANCHOR_KEY = 'terrasense.logAnchor';
+    let logAnchor = null; // { uptimeSec: number, wallMs: number }
+    try {
+      const savedAnchor = JSON.parse(localStorage.getItem(LOG_ANCHOR_KEY) || 'null');
+      if (savedAnchor && Number.isFinite(savedAnchor.uptimeSec) && Number.isFinite(savedAnchor.wallMs)) {
+        logAnchor = savedAnchor;
+      }
+    } catch (_) {
+      logAnchor = null;
+    }
+
+    function simpanLogAnchor(uptimeSec, wallMs) {
+      const up = Number(uptimeSec);
+      const wall = Number(wallMs);
+      if (!Number.isFinite(up) || up < 0 || !Number.isFinite(wall) || wall <= 0) return;
+      logAnchor = { uptimeSec: up, wallMs: wall };
+      try {
+        localStorage.setItem(LOG_ANCHOR_KEY, JSON.stringify(logAnchor));
+      } catch (_) { /* abaikan jika localStorage penuh / diblokir */ }
+    }
+
+    // Menerima: epoch detik/milidetik (number atau string angka dari REST API),
+    // ISO string, Date, dan Firestore Timestamp ({ toDate() } / { seconds }).
+    function parseWaktuAbsolut(value) {
+      if (value === undefined || value === null || value === '') return null;
+
+      if (typeof value.toDate === 'function') {
+        const d = value.toDate();
+        return isNaN(d.getTime()) ? null : d;
+      }
+      if (value instanceof Date) {
+        return isNaN(value.getTime()) ? null : value;
+      }
+      if (typeof value === 'object' && value.seconds !== undefined) {
+        const d = new Date(Number(value.seconds) * 1000);
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      const str = String(value).trim();
+      if (str === '') return null;
+      if (/^\d+(\.\d+)?$/.test(str)) {
+        const ts = Number(str);
+        if (!Number.isFinite(ts) || ts <= 0) return null;
+        const d = new Date(ts < 1e12 ? ts * 1000 : ts); // < 1e12 => masih satuan detik
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      const d = new Date(str);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatTanggalJam(dateObj) {
+      if (!dateObj || isNaN(dateObj.getTime())) return '';
+      const day = String(dateObj.getDate()).padStart(2, '0');
+      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const year = dateObj.getFullYear();
+      const hour = String(dateObj.getHours()).padStart(2, '0');
+      const minute = String(dateObj.getMinutes()).padStart(2, '0');
+      const second = String(dateObj.getSeconds()).padStart(2, '0');
+      return `[${day}/${month}/${year} - ${hour}:${minute}:${second}]`;
+    }
+
+    // Fallback bila belum ada acuan waktu sama sekali: durasi uptime format jam:menit:detik
+    function formatDurasiUptime(totalDetik) {
+      const s = Math.max(0, Math.floor(Number(totalDetik) || 0));
+      const jam = String(Math.floor(s / 3600)).padStart(2, '0');
+      const menit = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const detik = String(s % 60).padStart(2, '0');
+      return `+${jam}:${menit}:${detik}`;
+    }
+
+    // Label waktu untuk satu log -> "[dd/mm/yyyy - HH:MM:SS]"
+    function getLogTimeLabel(log) {
+      // 1. Prioritas utama: timestamp absolut dari perangkat (epoch / ISO / Firestore Timestamp)
+      const waktuAbsolut = parseWaktuAbsolut(log.timestamp ?? log.created_at ?? log.time);
+      if (waktuAbsolut) return formatTanggalJam(waktuAbsolut);
+
+      // 2. Turunkan dari uptime_sec + jangkar waktu perangkat
+      const uptime = Number(log.uptime_sec);
+      if (log.uptime_sec !== undefined && log.uptime_sec !== null && Number.isFinite(uptime)) {
+        if (logAnchor) {
+          const turunan = new Date(logAnchor.wallMs + (uptime - logAnchor.uptimeSec) * 1000);
+          if (!isNaN(turunan.getTime())) return formatTanggalJam(turunan);
+        }
+        // Belum ada acuan waktu (mis. ESP32 belum mengirim timestamp) -> tampilkan durasi, bukan "t+1 detik"
+        return formatDurasiUptime(uptime);
+      }
+      return '';
+    }
+
+    // ==========================================
     // FUNGSI: RENDER RIWAYAT LOG ESP32
     // ==========================================
     function renderLogs() {
@@ -223,25 +318,7 @@
       container.innerHTML = logs.map(log => {
         const level = String(log.level || 'INFO').toUpperCase();
         const msg = log.message || '-';
-        const uptime = log.uptime_sec !== undefined ? ` (t+${log.uptime_sec} detik)` : '';
-
-        // Tampilkan waktu aktual WIB jika ada field timestamp, jika tidak fallback ke t+uptime_sec
-        let waktuTampil = uptime;
-        if (log.timestamp !== undefined && log.timestamp !== null && String(log.timestamp).trim() !== '') {
-          const tsSec = Number(log.timestamp);
-          if (!isNaN(tsSec) && tsSec > 0) {
-            const dateObj = new Date(tsSec * 1000); // timestamp dalam detik -> ms
-            if (!isNaN(dateObj.getTime())) {
-              const day = String(dateObj.getDate()).padStart(2, '0');
-const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-const year = dateObj.getFullYear();
-const hour = String(dateObj.getHours()).padStart(2, '0');
-const minute = String(dateObj.getMinutes()).padStart(2, '0');
-const second = String(dateObj.getSeconds()).padStart(2, '0');
-waktuTampil = `[${day}/${month}/${year} - ${hour}:${minute}:${second}]`;
-            }
-          }
-        }
+        const waktuTampil = getLogTimeLabel(log);
         const levelClass = level === 'ACTION' ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60'
           : level === 'WARN' ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60'
           : 'bg-slate-50 dark:bg-slate-950/30 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-slate-800/60';
@@ -274,7 +351,13 @@ waktuTampil = `[${day}/${month}/${year} - ${hour}:${minute}:${second}]`;
         // Listener Real-time Dokumen: aquarium_plant/status
         onSnapshot(doc(db, "aquarium_plant", "status"), (snapshot) => {
           if (snapshot.exists()) {
-            appState.status = { ...appState.status, ...snapshot.data() };
+            const statusData = snapshot.data();
+            appState.status = { ...appState.status, ...statusData };
+            // Jika dokumen status memuat uptime_sec, pakai last_updated sebagai jangkar waktu perangkat
+            const waktuStatus = parseWaktuAbsolut(statusData.last_updated ?? statusData.updated_at);
+            if (waktuStatus && statusData.uptime_sec !== undefined && Number.isFinite(Number(statusData.uptime_sec))) {
+              simpanLogAnchor(Number(statusData.uptime_sec), waktuStatus.getTime());
+            }
             renderDashboard();
           }
         }, (error) => {
@@ -295,11 +378,32 @@ waktuTampil = `[${day}/${month}/${year} - ${hour}:${minute}:${second}]`;
         // Listener Real-time Sub-koleksi: aquarium_plant/status/logs
         const logsRef = collection(doc(db, "aquarium_plant", "status"), "logs");
         const logsQuery = query(logsRef, orderBy("uptime_sec", "desc"));
+        let isSnapshotPertama = true;
         onSnapshot(logsQuery, (snapshot) => {
           const logs = [];
           snapshot.forEach((docSnap) => {
-            logs.push(docSnap.data());
+            const data = docSnap.data();
+            logs.push(data);
+            // Jangkar paling akurat: log yang sudah membawa timestamp absolut + uptime_sec
+            const waktuLog = parseWaktuAbsolut(data.timestamp ?? data.created_at ?? data.time);
+            if (waktuLog && data.uptime_sec !== undefined && Number.isFinite(Number(data.uptime_sec))) {
+              simpanLogAnchor(Number(data.uptime_sec), waktuLog.getTime());
+            }
           });
+
+          // Log baru yang masuk saat halaman terbuka: waktu terima ~ waktu tulis ESP32
+          if (!isSnapshotPertama) {
+            snapshot.docChanges().forEach((change) => {
+              if (change.type !== 'added') return;
+              const data = change.doc.data();
+              const adaTimestamp = parseWaktuAbsolut(data.timestamp ?? data.created_at ?? data.time);
+              if (!adaTimestamp && data.uptime_sec !== undefined && Number.isFinite(Number(data.uptime_sec))) {
+                simpanLogAnchor(Number(data.uptime_sec), Date.now());
+              }
+            });
+          }
+          isSnapshotPertama = false;
+
           appState.logs = logs;
           renderLogs();
         }, (error) => {
@@ -319,6 +423,7 @@ waktuTampil = `[${day}/${month}/${year} - ${hour}:${minute}:${second}]`;
     }
 
     // Fungsi Simulasi Siklus 10 Detik ESP32 (Khusus Mode Simulasi)
+    let simUptimeSec = 0;
     window.simulateEspCycle = () => {
       // ESP32 membaca target threshold terbaru dari config dan menerapkannya
       appState.status.applied_threshold = Number(appState.config.moisture_threshold);
@@ -332,7 +437,20 @@ waktuTampil = `[${day}/${month}/${year} - ${hour}:${minute}:${second}]`;
       // Logika pompa otomatis berdasarkan applied_threshold yang baru
       appState.status.pump_status = appState.status.soil_moisture < appState.status.applied_threshold ? "ON" : "OFF";
       appState.status.last_updated = new Date();
-      
+
+      // Log simulasi: bentuk data sama seperti yang dikirim ESP32 (timestamp epoch detik)
+      simUptimeSec += 10;
+      const pumpOn = appState.status.pump_status === "ON";
+      appState.logs.push({
+        level: pumpOn ? "ACTION" : "INFO",
+        message: pumpOn
+          ? `Tanah kering (${appState.status.soil_moisture}%), Pompa dinyalakan.`
+          : `Kelembapan tercukupi (${appState.status.soil_moisture}%), Pompa dimatikan.`,
+        uptime_sec: simUptimeSec,
+        timestamp: Math.floor(Date.now() / 1000)
+      });
+      renderLogs();
+
       renderDashboard();
       showToast(`Siklus ESP32 selesai! Threshold ${appState.status.applied_threshold}% diterapkan.`);
     };

@@ -1,4 +1,13 @@
 
+// ---------------------------------------------------------------------------
+// TAMBAHKAN DI BAGIAN ATAS FILE .ino (bareng include lain)
+// Sinkronisasi jam ESP32 via NTP agar log punya tanggal & jam asli (bukan t+uptime)
+// ---------------------------------------------------------------------------
+#include <time.h>
+
+// TAMBAHKAN DI DALAM setup() SETELAH WiFi tersambung:
+//   configTime(0, 0, "pool.ntp.org", "time.google.com");  // zona UTC; dashboard yang mengonversi ke jam lokal
+
 void kirimLogFirestore(String level, String pesan) {
   if (WiFi.status() != WL_CONNECTED) return;
 
@@ -14,6 +23,12 @@ void kirimLogFirestore(String level, String pesan) {
   fields["level"]["stringValue"] = level;       // "INFO", "ACTION", atau "WARN"
   fields["message"]["stringValue"] = pesan;
   fields["uptime_sec"]["integerValue"] = String(millis() / 1000);
+
+  // Timestamp absolut (epoch detik, UTC) -> di dashboard tampil sebagai [dd/mm/yyyy - HH:MM:SS]
+  time_t nowEpoch = time(nullptr);
+  if (nowEpoch > 1700000000) { // hanya kirim jika jam sudah sinkron NTP
+    fields["timestamp"]["integerValue"] = String((long long)nowEpoch);
+  }
 
   String requestBody;
   serializeJson(doc, requestBody);
