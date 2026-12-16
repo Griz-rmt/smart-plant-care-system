@@ -10,8 +10,8 @@
 // ==========================================
 // 1. KONFIGURASI WI-FI & PROJECT ID FIREBASE
 // ==========================================
-#define WIFI_SSID "Kost Saripudin 2"
-#define WIFI_PASSWORD "koi12344"
+#define WIFI_SSID "hey"
+#define WIFI_PASSWORD "heyytayo"
 
 // Ambil Project ID dari Project Settings di Firebase Console
 #define FIREBASE_PROJECT_ID "iot-lab-penyiramotomatis"

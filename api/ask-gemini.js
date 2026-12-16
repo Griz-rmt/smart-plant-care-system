@@ -56,6 +56,7 @@ function buildPrompt(question, ctx) {
     '- Berikan saran perawatan konkret bila relevan.',
     '- Tidak perlu selalu menampilkan data saat ini, hanya tampilkan jika ditanya langsung.',
     '- Jawab dengan singkat saja jika memang pertanyaan dari pengguna adalah pertanyaan yang ringan.',
+    '- Selalu cek jam saat ini dan lihat log terkahir pompa menyala jika ingin menjawab tentang pompa.',
     '',
     `PERTANYAAN PENGGUNA: ${question}`,
   ].join('\n');
