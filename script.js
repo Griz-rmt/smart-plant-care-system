@@ -52,15 +52,17 @@
     let db = null;
 
     // =========================================================================
-    // 3. INISIALISASI UI & EVENT LISTENERS
+    // 3. INISIALISASI UI, CAROUSEL & EVENT LISTENERS
     // =========================================================================
     lucide.createIcons();
 
     // Dark / Light Mode Toggle
     const themeToggleBtn = document.getElementById('theme-toggle');
-    themeToggleBtn.addEventListener('click', () => {
-      document.documentElement.classList.toggle('dark');
-    });
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+    }
 
     // Sinkronisasi input slider <-> angka threshold
     const rangeInput = document.getElementById('input-threshold-range');
@@ -85,17 +87,19 @@
       appState.isFormDirty = true;
     });
 
-    // Toast Notification Helper
+    // Toast Notification Helper (Dark Mode Tokens)
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
       const bgClass = type === 'success' 
-        ? 'bg-slate-900 dark:bg-emerald-900 text-white border-slate-800 dark:border-emerald-700' 
-        : 'bg-rose-600 text-white border-rose-500';
+        ? 'bg-[#161920] text-white border-white/[0.12] shadow-2xl' 
+        : 'bg-[#2a0e14] text-rose-200 border-rose-500/40 shadow-2xl';
       
-      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-medium shadow-lg border transition-all duration-300 translate-y-2 opacity-0 ${bgClass}`;
+      const iconColor = type === 'success' ? 'text-[#b7e021]' : 'text-rose-400';
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl text-xs font-mono font-medium shadow-lg border transition-all duration-300 translate-y-2 opacity-0 ${bgClass}`;
       toast.innerHTML = `
-        <i data-lucide="${type === 'success' ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4 shrink-0"></i>
+        <i data-lucide="${type === 'success' ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4 shrink-0 ${iconColor}"></i>
         <span>${message}</span>
       `;
       container.appendChild(toast);
@@ -121,7 +125,10 @@
       document.getElementById('val-soil').textContent = status.soil_moisture ?? '--';
       document.getElementById('val-temp').textContent = typeof status.air_temp === 'number' ? status.air_temp.toFixed(1) : '--';
       document.getElementById('val-humidity').textContent = status.air_humidity ?? '--';
-      document.getElementById('val-pressure').textContent = typeof status.pressure === 'number' ? status.pressure.toFixed(1) : '--';
+      const pressureEl = document.getElementById('val-pressure');
+      if (pressureEl) {
+        pressureEl.textContent = typeof status.pressure === 'number' ? status.pressure.toFixed(1) : '--';
+      }
 
       // Progress Bar & Status Tanah
       const soilPct = Math.max(0, Math.min(100, Number(status.soil_moisture) || 0));
@@ -130,33 +137,42 @@
       const activeThreshold = Number(status.applied_threshold ?? config.moisture_threshold ?? 35);
 
       barSoil.style.width = `${soilPct}%`;
-      document.getElementById('marker-threshold-text').textContent = `Batas ESP32: ${activeThreshold}%`;
+      document.getElementById('marker-threshold-text').textContent = `Batas: ${activeThreshold}%`;
 
       if (soilPct < activeThreshold) {
-        barSoil.className = "shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-amber-500 transition-all duration-500";
-        badgeSoil.textContent = "Tanah Kering";
-        badgeSoil.className = "ml-auto text-xs font-medium px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300";
+        barSoil.className = "h-full bg-amber-500 transition-all duration-500";
+        badgeSoil.textContent = "Kering";
+        badgeSoil.className = "font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30";
       } else {
-        barSoil.className = "shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-emerald-500 transition-all duration-500";
-        badgeSoil.textContent = "Lembap Ideal";
-        badgeSoil.className = "ml-auto text-xs font-medium px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300";
+        barSoil.className = "h-full bg-[#b7e021] transition-all duration-500";
+        badgeSoil.textContent = "Ideal";
+        badgeSoil.className = "font-mono text-[10px] px-2 py-0.5 rounded bg-[#b7e021]/15 text-[#b7e021] border border-[#b7e021]/30";
       }
 
-      // Status Pompa
+      // Status Pompa (Diutamakan sebagai metrik utama aktuator)
       const isPumpOn = String(status.pump_status).toUpperCase() === 'ON';
       const valPump = document.getElementById('val-pump');
       const pumpIconBox = document.getElementById('pump-icon-box');
       const pumpDesc = document.getElementById('pump-desc');
+      const pumpStatePill = document.getElementById('pump-state-pill');
 
       valPump.textContent = isPumpOn ? 'ON' : 'OFF';
       if (isPumpOn) {
-        valPump.className = "font-mono text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400";
-        pumpIconBox.className = "w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center transition-colors";
-        pumpDesc.textContent = "Sedang menyiram tanaman...";
+        valPump.className = "font-mono text-3xl sm:text-4xl font-bold tracking-tight text-[#b7e021] tabular-nums";
+        pumpIconBox.className = "w-7 h-7 rounded-lg flex items-center justify-center bg-[#b7e021]/20 text-[#b7e021] border border-[#b7e021]/30 shadow-[0_0_15px_rgba(183,224,33,0.3)] animate-pulse transition-all";
+        pumpDesc.textContent = "Menyiram...";
+        if (pumpStatePill) {
+          pumpStatePill.textContent = "MENYIRAM";
+          pumpStatePill.className = "font-mono text-[10px] px-2 py-0.5 rounded bg-[#b7e021]/15 text-[#b7e021] border border-[#b7e021]/30 font-semibold";
+        }
       } else {
-        valPump.className = "font-mono text-3xl font-bold tracking-tight text-slate-700 dark:text-slate-200";
-        pumpIconBox.className = "w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center transition-colors";
+        valPump.className = "font-mono text-3xl sm:text-4xl font-bold tracking-tight text-gray-500 tabular-nums";
+        pumpIconBox.className = "w-7 h-7 rounded-lg flex items-center justify-center bg-white/[0.06] text-gray-400 transition-all";
         pumpDesc.textContent = "Siaga otomatis";
+        if (pumpStatePill) {
+          pumpStatePill.textContent = "SIAGA";
+          pumpStatePill.className = "font-mono text-[10px] px-2 py-0.5 rounded bg-white/[0.06] text-gray-400 border border-white/[0.08]";
+        }
       }
 
       // Format Timestamp Terakhir Update
@@ -167,7 +183,6 @@
         } else if (status.last_updated instanceof Date) {
           dateObj = status.last_updated;
         } else {
-          // Handle Unix epoch seconds atau milliseconds
           const ts = Number(status.last_updated);
           dateObj = new Date(ts < 1e12 ? ts * 1000 : ts);
         }
@@ -193,11 +208,11 @@
 
       const syncBadge = document.getElementById('sync-status-badge');
       if (!isNaN(appliedThresh) && targetThresh === appliedThresh) {
-        syncBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 self-start sm:self-center";
-        syncBadge.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>Tersinkronisasi (ESP32: ${appliedThresh}%)</span>`;
+        syncBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium bg-[#b7e021]/10 text-[#b7e021] border border-[#b7e021]/20";
+        syncBadge.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-[#b7e021]"></i><span>Tersinkronisasi (ESP32: ${appliedThresh}%)</span>`;
       } else {
-        syncBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 self-start sm:self-center";
-        syncBadge.innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5 animate-pulse"></i><span>Menunggu ESP32 (${isNaN(appliedThresh) ? '?' : appliedThresh}% → ${targetThresh}%)</span>`;
+        syncBadge.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20";
+        syncBadge.innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5 animate-pulse text-amber-300"></i><span>Menunggu ESP32 (${isNaN(appliedThresh) ? '?' : appliedThresh}% → ${targetThresh}%)</span>`;
       }
 
       lucide.createIcons();
@@ -308,7 +323,7 @@
       const logs = [...appState.logs].reverse(); // Terbaru di atas
       if (logs.length === 0) {
         container.innerHTML = `
-          <div class="text-xs text-slate-500 dark:text-slate-400 text-center py-4">
+          <div class="text-xs text-gray-500 text-center py-4">
             Belum ada log aktivitas ESP32.
           </div>
         `;
@@ -319,15 +334,15 @@
         const level = String(log.level || 'INFO').toUpperCase();
         const msg = log.message || '-';
         const waktuTampil = getLogTimeLabel(log);
-        const levelClass = level === 'ACTION' ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60'
-          : level === 'WARN' ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60'
-          : 'bg-slate-50 dark:bg-slate-950/30 text-slate-600 dark:text-slate-400 border-slate-200/60 dark:border-slate-800/60';
+        const levelClass = level === 'ACTION' ? 'bg-[#b7e021]/10 text-[#b7e021] border-[#b7e021]/25'
+          : level === 'WARN' ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+          : 'bg-[#161920] text-gray-300 border-white/[0.06]';
 
         return `
-          <div class="flex items-start gap-2 px-3 py-2 rounded-lg border ${levelClass} text-xs">
-            <span class="font-mono font-bold text-[10px] uppercase shrink-0">${level}</span>
+          <div class="flex items-start gap-2.5 px-3 py-2 rounded-lg border ${levelClass} text-xs font-mono">
+            <span class="font-bold text-[10px] uppercase shrink-0 px-1 py-0.5 rounded bg-white/[0.06]">${level}</span>
             <div class="flex-1 leading-relaxed">${escapeHtml(msg)}</div>
-            <span class="ml-auto text-[10px] text-slate-400 shrink-0 whitespace-nowrap">${waktuTampil}</span>
+            <span class="ml-auto text-[10px] text-gray-400 shrink-0 whitespace-nowrap">${waktuTampil}</span>
           </div>
         `;
       }).join('');
@@ -344,8 +359,8 @@
 
         // Update Header Badge ke Live Firestore
         const badge = document.getElementById('connection-badge');
-        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60";
-        badge.innerHTML = `<span class="relative flex h-2 w-2 rounded-full bg-emerald-500 pulse-dot"></span><span>Firestore Live</span>`;
+        badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-medium bg-[#b7e021]/15 text-[#b7e021] border border-[#b7e021]/30";
+        badge.innerHTML = `<span class="relative flex h-2 w-2 rounded-full bg-[#b7e021] pulse-dot"></span><span>Firestore Live</span>`;
         document.getElementById('demo-banner').classList.add('hidden');
 
         // Listener Real-time Dokumen: aquarium_plant/status
@@ -511,17 +526,17 @@
       if (role === 'user') {
         wrapper.className = "flex items-start justify-end gap-2.5";
         wrapper.innerHTML = `
-          <div class="bg-emerald-600 text-white rounded-2xl rounded-tr-sm px-3.5 py-2.5 max-w-[85%] leading-relaxed shadow-sm">
+          <div class="bg-[#b7e021] text-black font-semibold rounded-2xl rounded-tr-sm px-3.5 py-2.5 max-w-[85%] leading-relaxed shadow-sm text-xs sm:text-sm">
             ${escapeHtml(text)}
           </div>
         `;
       } else {
         wrapper.className = "flex items-start gap-2.5";
         wrapper.innerHTML = `
-          <div class="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="bot" class="w-4 h-4"></i>
+          <div class="w-6 h-6 rounded-md bg-[#b7e021]/20 text-[#b7e021] flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="bot" class="w-3.5 h-3.5"></i>
           </div>
-          <div class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[85%] leading-relaxed whitespace-pre-line">
+          <div class="bg-[#161920] border border-white/[0.06] text-gray-200 rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[85%] leading-relaxed whitespace-pre-line text-xs sm:text-sm">
             ${formatSimpleMarkdown(text)}
           </div>
         `;
@@ -537,13 +552,13 @@
       wrapper.id = id;
       wrapper.className = "flex items-start gap-2.5";
       wrapper.innerHTML = `
-        <div class="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-          <i data-lucide="bot" class="w-4 h-4"></i>
+        <div class="w-6 h-6 rounded-md bg-[#b7e021]/20 text-[#b7e021] flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="bot" class="w-3.5 h-3.5"></i>
         </div>
-        <div class="bg-slate-100 dark:bg-slate-800/90 text-slate-500 rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce"></span>
-          <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 0.15s"></span>
-          <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce" style="animation-delay: 0.3s"></span>
+        <div class="bg-[#161920] border border-white/[0.06] text-gray-400 rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#b7e021] animate-bounce"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-[#b7e021] animate-bounce" style="animation-delay: 0.15s"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-[#b7e021] animate-bounce" style="animation-delay: 0.3s"></span>
         </div>
       `;
       chatMessages.appendChild(wrapper);
@@ -561,7 +576,7 @@
     function formatSimpleMarkdown(text) {
       let safe = escapeHtml(text);
       // Ubah **teks tebal** menjadi <strong>
-      safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-bold">$1</strong>');
       return safe;
     }
 
@@ -573,11 +588,11 @@
     window.clearChat = () => {
       chatMessages.innerHTML = `
         <div class="flex items-start gap-2.5">
-          <div class="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="bot" class="w-4 h-4"></i>
+          <div class="w-6 h-6 rounded-md bg-[#b7e021]/20 text-[#b7e021] flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="bot" class="w-3.5 h-3.5"></i>
           </div>
-          <div class="bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[85%] leading-relaxed">
-            Riwayat chat dibersihkan. Ada yang ingin ditanyakan tentang kondisi tanaman di akuariummu?
+          <div class="bg-[#161920] border border-white/[0.06] text-gray-200 rounded-2xl rounded-tl-sm px-3.5 py-2.5 max-w-[85%] leading-relaxed text-xs sm:text-sm">
+            Riwayat chat dibersihkan. Ada yang ingin kamu tanyakan mengenai kondisi sensor atau perawatan tanamanmu?
           </div>
         </div>
       `;

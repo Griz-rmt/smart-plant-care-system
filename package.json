@@ -4,13 +4,15 @@
   "private": true,
   "description": "TerraSense IoT — Monitoring & AI Tanaman Akuarium (ESP32 + Firestore + Gemini)",
   "scripts": {
-    "dev": "vercel dev",
-    "deploy": "vercel --prod"
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node -e \"console.log('Static assets ready')\"",
+    "lint": "node --check server.js && node --check api/ask-gemini.js && node --check script.js"
   },
   "engines": {
     "node": ">=22"
   },
-  "devDependencies": {
-    "vercel": "^69.1.0"
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }

@@ -1,45 +1,82 @@
-  /* Custom Scrollbar untuk Chat & Kontainer */
-  ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+/* ==========================================================================
+   TerraSense IoT — Dark Mode Design System
+   Specification: Canvas #07080a | Hero #172236 to #08090c | Lime #b7e021
+   ========================================================================== */
+
+:root {
+  --canvas-bg: #07080a;
+  --hero-start: #172236;
+  --hero-end: #08090c;
+  --card-bg: #111318;
+  --card-hover: #161920;
+  --card-border: rgba(255, 255, 255, 0.08);
+  --accent-lime: #b7e021;
+  --accent-lime-hover: #a3e635;
+}
+
+html {
+  background-color: #07080a;
+  color: #f3f4f6;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #07080a;
+  color: #f3f4f6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0b0e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(183, 224, 33, 0.5);
+}
+
+/* Subtle glow utilities */
+.glow-lime-sm {
+  box-shadow: 0 0 20px -5px rgba(183, 224, 33, 0.25);
+}
+
+.glow-lime-lg {
+  box-shadow: 0 0 45px -10px rgba(183, 224, 33, 0.28);
+}
+
+/* Pulse indicator animation */
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.8;
   }
-
-  ::-webkit-scrollbar-track {
-      background: transparent;
+  70% {
+    transform: scale(1.6);
+    opacity: 0;
   }
-
-  ::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.4);
-      border-radius: 9999px;
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
   }
+}
 
-  ::-webkit-scrollbar-thumb:hover {
-      background: rgba(148, 163, 184, 0.6);
-  }
-
-  /* Animasi denyut halus untuk status aktif */
-  @keyframes pulse-ring {
-      0% {
-          transform: scale(0.85);
-          opacity: 0.8;
-      }
-
-      70% {
-          transform: scale(1.6);
-          opacity: 0;
-      }
-
-      100% {
-          transform: scale(1.6);
-          opacity: 0;
-      }
-  }
-
-  .pulse-dot::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: 9999px;
-      background-color: inherit;
-      animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
-  }
+.pulse-dot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: inherit;
+  animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
