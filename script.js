@@ -430,10 +430,11 @@
         showToast("Konfigurasi Firebase tidak valid", "error");
       }
     } else {
-      // Aktifkan tombol simulasi siklus ESP32 untuk pengujian UI
       const simBtn = document.getElementById('btn-simulate-esp');
-      simBtn.classList.remove('hidden');
-      simBtn.classList.add('inline-flex');
+      if (simBtn) {
+        simBtn.classList.remove('hidden');
+        simBtn.classList.add('inline-flex');
+      }
       renderDashboard();
     }
 
